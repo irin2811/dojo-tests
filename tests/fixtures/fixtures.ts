@@ -1,5 +1,5 @@
 import { test as base, expect } from '@playwright/test';
-import { RegistrationPage } from '../../pages/RegistrationPage';
+import { RegistrationPage } from '../../pages/registration/RegistrationPage';
 import { DEFAULT_PASSWORD } from '../constants';
 
 type NewUser = {

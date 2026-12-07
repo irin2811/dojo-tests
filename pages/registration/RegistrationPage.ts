@@ -1,10 +1,13 @@
 import type { Page } from "@playwright/test";
+import { RegistrationPageLocators } from './RegistrationPageLocators';
 
 export class RegistrationPage {
   page: Page;
+  locators: RegistrationPageLocators;
   
   constructor(page: Page) {
     this.page = page;
+    this.locators = new RegistrationPageLocators(page);
   }
 
   async goto() {
@@ -12,19 +15,19 @@ export class RegistrationPage {
   }
 
   async clickRegisterButton() {
-    await this.page.getByRole('button', { name: 'Зареєструватися' }).click();
+    await this.locators.registerButton.click();
   }
 
   async fillUsername(username: string) {
-    await this.page.getByRole('textbox', { name: 'Ім’я' }).fill(username);
+    await this.locators.usernameInput.fill(username);
   }
 
   async fillEmail(email: string) {
-    await this.page.getByRole('textbox', { name: 'Email' }).fill(email);
+    await this.locators.emailInput.fill(email);
   }
 
   async fillPassword(password: string) {
-    await this.page.getByRole('textbox', { name: 'Пароль' }).fill(password);
+    await this.locators.passwordInput.fill(password);
   }
 
   async register(username: string, email: string, password: string) {
