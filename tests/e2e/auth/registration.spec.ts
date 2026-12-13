@@ -1,4 +1,4 @@
-import { test, expect } from '../../fixtures/fixtures';
+import { test, expect } from '../../fixtures/base-fixture';
 
 test.describe('Registration new user', () => {
   test.beforeEach(async ({ context, registrationPage }) => {

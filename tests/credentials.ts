@@ -10,3 +10,5 @@ function requireEnv(name: string): string {
 
 export const STUDENT_EMAIL = requireEnv('STUDENT_EMAIL');
 export const STUDENT_PASSWORD = requireEnv('STUDENT_PASSWORD');
+export const ADMIN_EMAIL = requireEnv('ADMIN_EMAIL');
+export const ADMIN_PASSWORD = requireEnv('ADMIN_PASSWORD');
