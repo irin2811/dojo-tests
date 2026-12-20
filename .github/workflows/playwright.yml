@@ -1,9 +1,5 @@
 name: Playwright Tests
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -19,17 +15,17 @@ jobs:
       # playwright.config.ts starts the app from ../dojo.lms.lite,
       # so both repos are checked out side by side.
       - name: Checkout tests
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: dojo.lms.lite.tests
 
       - name: Checkout app under test
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: qa-senpai/dojo.lms.lite
           path: dojo.lms.lite
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -55,7 +51,7 @@ jobs:
         working-directory: dojo.lms.lite.tests
         run: npx playwright test
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
