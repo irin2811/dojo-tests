@@ -1,32 +1,50 @@
-import { expect, test } from '@playwright/test';
-import { STUDENT_EMAIL, STUDENT_PASSWORD } from '../credentials';
+import { test, expect } from '../fixtures/base-fixture';
+import { BASE_URL, STUDENT_EMAIL, STUDENT_PASSWORD } from '../../env';
 
-// login via API
-test('login - check that user logged in', async ({ request, baseURL }) => {
+test('login - check that user logged in', async ({ request }) => {
   const response = await request.post('/api/auth/sign-in', {
-    headers: { Origin: baseURL! },
+    headers: { Origin: BASE_URL },
     data: { email: STUDENT_EMAIL, password: STUDENT_PASSWORD },
     failOnStatusCode: true,
   });
   const responseBody = await response.json();
-  expect(responseBody.user.role).toBe('STUDENT');
+  expect(responseBody).toEqual({
+    user: {
+      id: expect.any(String),
+      name: expect.any(String),
+      email: STUDENT_EMAIL,
+      role: 'STUDENT',
+    },
+  });
 
   const { cookies } = await request.storageState();
-  const session = cookies.find(cookie => cookie.name === 'dojo_session');
+  const session = cookies.find((cookie) => cookie.name === 'dojo_session');
   expect(session).toBeDefined();
-  const sessionValue = session?.value;
-  console.log(sessionValue);
-
-  await request.storageState({ path: 'playwright/.auth/student.json' });
 });
 
-// logout via API
-test('logout - check that user logged out', async ({ request, baseURL }) => {
-  const response = await request.post('/api/auth/sign-out', {
-    headers: { Origin: baseURL! },
+test('logout - check that user logged out', async ({
+  page,
+  context,
+  loginStudent,
+}) => {
+  const session = (await context.cookies()).find(
+    (c) => c.name === 'dojo_session',
+  );
+  expect(session).toBeDefined();
+
+  await page.goto('/dashboard');
+  await expect(page.getByText(`Вітаємо, ${loginStudent.name}`)).toBeVisible();
+
+  const response = await page.request.post('/api/auth/sign-out', {
+    headers: { Origin: BASE_URL },
     failOnStatusCode: true,
   });
-  expect(response.status()).toBe(200);
-  const responseBody = await response.json();
-  expect(responseBody.user).toBeUndefined();
+  expect(await response.json()).toEqual({ ok: true });
+
+  expect(
+    (await context.cookies()).find((c) => c.name === 'dojo_session'),
+  ).toBeUndefined();
+
+  await page.goto('/dashboard');
+  await expect(page).toHaveURL(/\/sign-in/);
 });

@@ -1,5 +1,11 @@
 import { test as base, expect, BrowserContext } from '@playwright/test';
-import { STUDENT_EMAIL, STUDENT_PASSWORD, ADMIN_EMAIL, ADMIN_PASSWORD } from '../credentials';
+import {
+  STUDENT_EMAIL,
+  STUDENT_PASSWORD,
+  ADMIN_EMAIL,
+  ADMIN_PASSWORD,
+  BASE_URL,
+} from '../../env';
 
 type User = {
   id: string;
@@ -14,14 +20,13 @@ type MyFixtures = {
 };
 
 const test = base.extend<MyFixtures>({
-
-  loginStudent: async ({context, baseURL}, use) => {
+  loginStudent: async ({ context }, use) => {
     const response = await context.request.post('/api/auth/sign-in', {
-        headers: { Origin: baseURL! },
-        data: { email: STUDENT_EMAIL, password: STUDENT_PASSWORD },
-        failOnStatusCode: true,
-      });
-    
+      headers: { Origin: BASE_URL },
+      data: { email: STUDENT_EMAIL, password: STUDENT_PASSWORD },
+      failOnStatusCode: true,
+    });
+
     const token = await getSessionToken(context);
     expect(token).toMatch(/^[a-f0-9]{64}$/);
 
@@ -31,12 +36,12 @@ const test = base.extend<MyFixtures>({
     await use(user);
   },
 
-  loginAdmin: async ({context, baseURL}, use) => {
+  loginAdmin: async ({ context }, use) => {
     const response = await context.request.post('/api/auth/sign-in', {
-        headers: { Origin: baseURL! },
-        data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
-        failOnStatusCode: true,
-      });
+      headers: { Origin: BASE_URL },
+      data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+      failOnStatusCode: true,
+    });
 
     const token = await getSessionToken(context);
     expect(token).toMatch(/^[a-f0-9]{64}$/);
@@ -45,12 +50,12 @@ const test = base.extend<MyFixtures>({
     await saveUserState(user, context);
 
     await use(user);
-  }
+  },
 });
 
 async function getSessionToken(context: BrowserContext) {
   const cookies = await context.cookies();
-  return cookies.find(cookie => cookie.name === 'dojo_session')?.value;
+  return cookies.find((cookie) => cookie.name === 'dojo_session')?.value;
 }
 
 async function saveUserState(user: User, context: BrowserContext) {
@@ -59,7 +64,6 @@ async function saveUserState(user: User, context: BrowserContext) {
   } else if (user.role === 'STUDENT') {
     await context.storageState({ path: 'playwright/.auth/student.json' });
   }
-  console.log(user)
 }
 
 export { test, expect };

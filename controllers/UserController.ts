@@ -44,7 +44,11 @@ export class UserController {
 
     const sessionCookie = response
       .headersArray()
-      .find(header => header.name.toLowerCase() === 'set-cookie' && header.value.startsWith('dojo_session='));
+      .find(
+        (header) =>
+          header.name.toLowerCase() === 'set-cookie' &&
+          header.value.startsWith('dojo_session='),
+      );
 
     if (!sessionCookie) {
       throw new Error('dojo_session cookie not found in sign-in response');

@@ -10,6 +10,8 @@ export class RegistrationPageLocators {
     this.usernameInput = this.page.getByLabel('Ім’я');
     this.emailInput = this.page.getByLabel('Email');
     this.passwordInput = this.page.getByLabel('Пароль');
-    this.registerButton = this.page.getByRole('button', { name: 'Зареєструватися' });
+    this.registerButton = this.page.getByRole('button', {
+      name: 'Зареєструватися',
+    });
   }
 }

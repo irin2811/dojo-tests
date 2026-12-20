@@ -1,6 +1,7 @@
 import { test as base, expect } from '@playwright/test';
+import { faker } from '@faker-js/faker';
 import { RegistrationPage } from '../../pages/registration/RegistrationPage';
-import { DEFAULT_PASSWORD } from '../constants';
+import { DEFAULT_PASSWORD } from '../../env';
 
 type NewUser = {
   username: string;
@@ -19,18 +20,18 @@ const test = base.extend<MyFixtures>({
 
     await use(registrationPage);
   },
-  
-  newUser: async ({}, use) => {
-    const timestamp = Date.now();
 
+  // Playwright вимагає деструктуризацію першого аргументу фікстури, навіть порожню
+  // eslint-disable-next-line no-empty-pattern
+  newUser: async ({}, use) => {
     const newUser: NewUser = {
-      username: `user${timestamp}`,
-      email: `user${timestamp}@example.com`,
-      password: DEFAULT_PASSWORD
+      username: faker.internet.username(),
+      email: faker.internet.email().toLowerCase(),
+      password: DEFAULT_PASSWORD,
     };
 
     await use(newUser);
-  }
+  },
 });
 
 export { test, expect };

@@ -1,47 +1,129 @@
-import { test, expect } from '../fixtures/base-fixture';
-import { UserController } from '../../controllers/UserController';
-import { faker } from '@faker-js/faker';
-import { DEFAULT_PASSWORD } from '../constants';
+import { randomUUID } from 'node:crypto';
+import { test, expect } from '@playwright/test';
+import {
+  ADMIN_EMAIL,
+  ADMIN_PASSWORD,
+  STUDENT_EMAIL,
+  STUDENT_PASSWORD,
+  BASE_URL,
+} from '../../env';
+import { LoginPage } from '../../pages/login/LoginPage';
+import { CoursePage } from '../../pages/course/CoursePage';
+import { LessonPage } from '../../pages/lesson/LessonPage';
+import { AdminCoursePage } from '../../pages/admin/AdminCoursePage';
+import { AdminChapterPage } from '../../pages/admin/AdminChapterPage';
 
-/*
-  перевірка основного сценарію:
-  1. Авторизація адміністатором
-  2. Створення нового курсу
-  3. Додати студента до курсу
-  4. Авторизуватися студентом 
-  5. Перевірити доступ студента до нового курсу
-  6. реєстрація нового користувача
-  7. авторизація нового користувача
-  8. перевірити доступ нового користувача до курсу по замовчуванню "Перші кроки в автоматизації"
+const COURSE_TITLE = 'Перші кроки в автоматизації';
 
-*/
-
-test('login as admin and create course', async ({ page, loginAdmin }) => {});
-
-test('register and login new user', async ({ page, baseURL }) => {
-  // Створення нового користувача через API
-  const userController = new UserController(page.request, baseURL!);
-
-  const userData = {
-    name: faker.internet.username(),
-    email: faker.internet.email().toLowerCase(),
-    password: DEFAULT_PASSWORD,
+test('admin publishes a chapter, student opens it and marks notes as read', async ({
+  browser,
+}) => {
+  const id = randomUUID().slice(0, 8);
+  const chapter = {
+    title: `Розділ ${id}`,
+    notes: `Конспект розділу ${id}`,
+    videoUrl: `https://example.com/video-${id}`,
+    homework: `Домашнє завдання ${id}`,
+    exerciseTitle: `Вправа ${id}`,
+    exercisePrompt: `Умова вправи ${id}`,
   };
 
-  const { user } = await userController.createUser(userData);
-  expect(user.email).toBe(userData.email);
-  expect(user.role).toBe('STUDENT');
+  const adminContext = await browser.newContext();
+  const studentContext = await browser.newContext();
+  const adminPage = await adminContext.newPage();
+  const studentPage = await studentContext.newPage();
 
-  // Логін нового користувача через API
-  const cookie = await userController.loginAsUser(
-    userData.email,
-    userData.password,
-  );
-  expect(cookie).toMatch(/^dojo_session=[a-f0-9]{64};/);
+  const coursePage = new CoursePage(studentPage);
+  const lessonPage = new LessonPage(studentPage);
+  const adminCoursePage = new AdminCoursePage(adminPage);
+  const adminChapterPage = new AdminChapterPage(adminPage);
+  let chapterApiPath: string | undefined;
 
-  // Перевірка доступу нового користувача до курсу по замовчуванню "Перші кроки в автоматизації"
-  await page.goto('/courses');
-  await expect(
-    page.getByRole('heading', { name: 'Перші кроки в автоматизації' }),
-  ).toBeVisible();
+  try {
+    await test.step('Студент відкриває курс і переходить до навчання', async () => {
+      await new LoginPage(studentPage).login(STUDENT_EMAIL, STUDENT_PASSWORD);
+      await coursePage.gotoCatalog();
+      await coursePage.openCourse(COURSE_TITLE);
+      await coursePage.startLearning();
+
+      await expect(lessonPage.locators.chapterNav).toBeVisible();
+    });
+
+    await test.step('Адміністратор створює новий розділ', async () => {
+      await new LoginPage(adminPage).login(ADMIN_EMAIL, ADMIN_PASSWORD);
+      await adminCoursePage.openCourse(COURSE_TITLE);
+      await adminCoursePage.createChapter(chapter.title);
+
+      await expect(
+        adminChapterPage.locators.heading(chapter.title),
+      ).toBeVisible();
+      chapterApiPath = adminChapterPage.apiPath;
+    });
+
+    await test.step('Адміністратор додає вправу, наповнює та публікує розділ', async () => {
+      await adminChapterPage.addExercise(
+        chapter.exerciseTitle,
+        chapter.exercisePrompt,
+      );
+      await expect(adminChapterPage.locators.exerciseFormStatus).toHaveText(
+        'Збережено',
+      );
+
+      await adminChapterPage.fillMaterials(chapter);
+      await adminChapterPage.publishAndSave();
+      await expect(adminChapterPage.locators.chapterFormStatus).toHaveText(
+        'Збережено',
+      );
+    });
+
+    await test.step('Студент бачить новий розділ і відкриває його', async () => {
+      await studentPage.reload();
+
+      await expect(
+        lessonPage.locators.chapterLink(chapter.title),
+      ).toBeVisible();
+      await lessonPage.openChapter(chapter.title);
+
+      await expect(
+        lessonPage.locators.chapterHeading(chapter.title),
+      ).toBeVisible();
+    });
+
+    await test.step('Студент переглядає всі вкладки розділу', async () => {
+      const { tabPanel, videoLink } = lessonPage.locators;
+
+      await lessonPage.openTab('Конспект');
+      await expect(tabPanel).toContainText(chapter.notes);
+
+      await lessonPage.openTab('Відео');
+      await expect(videoLink).toHaveAttribute('href', chapter.videoUrl);
+
+      await lessonPage.openTab('ДЗ');
+      await expect(tabPanel).toContainText(chapter.homework);
+
+      await lessonPage.openTab('Вправи');
+      await expect(
+        lessonPage.locators.exerciseHeading(chapter.exerciseTitle),
+      ).toBeVisible();
+    });
+
+    await test.step('Студент позначає конспект прочитаним, позначка зберігається', async () => {
+      const { readMark, unmarkAsReadButton } = lessonPage.locators;
+
+      await lessonPage.markNotesAsRead();
+      await expect(readMark).toBeVisible();
+
+      await studentPage.reload();
+      await expect(readMark).toBeVisible();
+      await expect(unmarkAsReadButton).toBeVisible();
+    });
+  } finally {
+    if (chapterApiPath) {
+      await adminContext.request.delete(chapterApiPath, {
+        headers: { Origin: BASE_URL },
+      });
+    }
+    await adminContext.close();
+    await studentContext.close();
+  }
 });

@@ -1,10 +1,10 @@
-import type { Page } from "@playwright/test";
+import type { Page } from '@playwright/test';
 import { RegistrationPageLocators } from './RegistrationPageLocators';
 
 export class RegistrationPage {
   page: Page;
   locators: RegistrationPageLocators;
-  
+
   constructor(page: Page) {
     this.page = page;
     this.locators = new RegistrationPageLocators(page);
