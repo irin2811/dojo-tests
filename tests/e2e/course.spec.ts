@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect } from '@playwright/test';
+import { test, expect, BrowserContext, Page } from '@playwright/test';
 import {
   ADMIN_EMAIL,
   ADMIN_PASSWORD,
@@ -15,42 +15,68 @@ import { AdminChapterPage } from '../../pages/admin/AdminChapterPage';
 
 const COURSE_TITLE = 'Перші кроки в автоматизації';
 
-test('admin publishes a chapter, student opens it and marks notes as read', async ({
-  browser,
-}) => {
-  const id = randomUUID().slice(0, 8);
-  const chapter = {
-    title: `Розділ ${id}`,
-    notes: `Конспект розділу ${id}`,
-    videoUrl: `https://example.com/video-${id}`,
-    homework: `Домашнє завдання ${id}`,
-    exerciseTitle: `Вправа ${id}`,
-    exercisePrompt: `Умова вправи ${id}`,
-  };
-
-  const adminContext = await browser.newContext();
-  const studentContext = await browser.newContext();
-  const adminPage = await adminContext.newPage();
-  const studentPage = await studentContext.newPage();
-
-  const coursePage = new CoursePage(studentPage);
-  const lessonPage = new LessonPage(studentPage);
-  const adminCoursePage = new AdminCoursePage(adminPage);
-  const adminChapterPage = new AdminChapterPage(adminPage);
+test.describe('Course chapter interactions', () => {
+  let adminContext: BrowserContext;
+  let studentContext: BrowserContext;
+  let adminPage: Page;
+  let studentPage: Page;
+  let coursePage: CoursePage;
+  let lessonPage: LessonPage;
+  let adminCoursePage: AdminCoursePage;
+  let adminChapterPage: AdminChapterPage;
   let chapterApiPath: string | undefined;
 
-  try {
+  test.beforeEach(async ({ browser }) => {
+    chapterApiPath = undefined;
+    adminContext = await browser.newContext();
+    studentContext = await browser.newContext();
+    adminPage = await adminContext.newPage();
+    studentPage = await studentContext.newPage();
+
+    coursePage = new CoursePage(studentPage);
+    lessonPage = new LessonPage(studentPage);
+    adminCoursePage = new AdminCoursePage(adminPage);
+    adminChapterPage = new AdminChapterPage(adminPage);
+
+    await new LoginPage(studentPage).login(STUDENT_EMAIL, STUDENT_PASSWORD);
+    await new LoginPage(adminPage).login(ADMIN_EMAIL, ADMIN_PASSWORD);
+  });
+
+  test.afterEach(async () => {
+    if (chapterApiPath) {
+      await adminContext.request.delete(chapterApiPath, {
+        headers: { Origin: BASE_URL },
+      });
+    }
+    await adminContext?.close();
+    await studentContext?.close();
+  });
+
+  test('admin publishes a chapter, student opens it and marks notes as read', async ({}) => {
+    const id = randomUUID().slice(0, 8);
+    const chapter = {
+      title: `Розділ ${id}`,
+      notes: `Конспект розділу ${id}`,
+      videoUrl: `https://example.com/video-${id}`,
+      homework: `Домашнє завдання ${id}`,
+      exerciseTitle: `Вправа ${id}`,
+      exercisePrompt: `Умова вправи ${id}`,
+    };
+
     await test.step('Студент відкриває курс і переходить до навчання', async () => {
-      await new LoginPage(studentPage).login(STUDENT_EMAIL, STUDENT_PASSWORD);
       await coursePage.gotoCatalog();
       await coursePage.openCourse(COURSE_TITLE);
+      const { enrollButton, startLearningLink } = coursePage.locators;
+      await enrollButton.or(startLearningLink).waitFor();
+      if (await enrollButton.isVisible()) {
+        await enrollButton.click();
+      }
       await coursePage.startLearning();
 
       await expect(lessonPage.locators.chapterNav).toBeVisible();
     });
 
     await test.step('Адміністратор створює новий розділ', async () => {
-      await new LoginPage(adminPage).login(ADMIN_EMAIL, ADMIN_PASSWORD);
       await adminCoursePage.openCourse(COURSE_TITLE);
       await adminCoursePage.createChapter(chapter.title);
 
@@ -117,13 +143,5 @@ test('admin publishes a chapter, student opens it and marks notes as read', asyn
       await expect(readMark).toBeVisible();
       await expect(unmarkAsReadButton).toBeVisible();
     });
-  } finally {
-    if (chapterApiPath) {
-      await adminContext.request.delete(chapterApiPath, {
-        headers: { Origin: BASE_URL },
-      });
-    }
-    await adminContext.close();
-    await studentContext.close();
-  }
+  });
 });

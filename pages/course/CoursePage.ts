@@ -19,11 +19,6 @@ export class CoursePage {
   }
 
   async startLearning() {
-    const { enrollButton, startLearningLink } = this.locators;
-    await enrollButton.or(startLearningLink).waitFor();
-    if (await enrollButton.isVisible()) {
-      await enrollButton.click();
-    }
-    await startLearningLink.click();
+    await this.locators.startLearningLink.click();
   }
 }
